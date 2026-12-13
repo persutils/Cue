@@ -3,6 +3,7 @@ import SwiftUI
 struct MenuContent: View {
     let store: Store
     let checker: Checker
+    let updater: Updater
 
     var body: some View {
         if let problem = store.problem {
@@ -11,7 +12,10 @@ struct MenuContent: View {
         ForEach(checker.warnings, id: \.self) { warning in
             Label(warning, systemImage: "exclamationmark.triangle")
         }
-        if store.problem != nil || !checker.warnings.isEmpty {
+        if updater.status == .failed {
+            Label("Couldn't reach GitHub to check for updates.", systemImage: "exclamationmark.triangle")
+        }
+        if store.problem != nil || !checker.warnings.isEmpty || updater.status == .failed {
             Divider()
         }
         if !checker.findings.isEmpty {
@@ -41,6 +45,14 @@ struct MenuContent: View {
         OpenWindowButton()
         SettingsButton(title: "Settings…")
             .keyboardShortcut(",")
+        Divider()
+        if updater.status == .available {
+            Button("Update Available: Copy Update Command") { updater.copyCommand() }
+        } else if updater.status == .noBuild {
+            Text("No build available to download")
+        }
+        Button(updater.isChecking ? "Checking for Updates…" : "Check for Updates…") { updater.check(manual: true) }
+            .disabled(updater.isChecking)
         Divider()
         Button("Quit Cue") {
             NSApplication.shared.terminate(nil)
