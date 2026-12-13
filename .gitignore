@@ -1,0 +1,13 @@
+.DS_Store
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.swiftpm/
+
+# Signing material must never be committed
+*.p12
+*.cer
+*.crt
+*.key
+*.pem
