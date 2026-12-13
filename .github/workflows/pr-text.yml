@@ -51,3 +51,15 @@ jobs:
             exit 1
           fi
           echo "No boilerplate found."
+
+      - name: Check commit author and committer
+        run: |
+          set -euo pipefail
+          bad=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits?per_page=100" --paginate \
+            --jq '.[] | . as $c | [$c.commit.author, $c.commit.committer][] | select((.name | ascii_downcase) == "claude" or (.email | ascii_downcase | endswith("@anthropic.com"))) | "\($c.sha[0:7]) \(.name) <\(.email)>"')
+          if [ -n "$bad" ]; then
+            echo "$bad"
+            echo "::error::Commits above are authored or committed by Claude. Recommit with your own git identity."
+            exit 1
+          fi
+          echo "No Claude author or committer found."
