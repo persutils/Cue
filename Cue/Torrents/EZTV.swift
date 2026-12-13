@@ -73,7 +73,7 @@ enum EZTV {
                 result.seasons[season, default: []].append(candidate)
             }
         }
-        result.episodes = byEpisode.compactMapValues { Picker.best($0, capBytes: episodeCapBytes) }
+        result.episodes = byEpisode.compactMapValues { TorrentPicker.best($0, capBytes: episodeCapBytes) }
         return result
     }
 }

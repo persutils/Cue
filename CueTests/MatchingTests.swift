@@ -3,7 +3,7 @@ import Testing
 @testable import Cue
 
 struct MatchingTests {
-    private let gb = Picker.bytes(gigabytes: 1)
+    private let gb = TorrentPicker.bytes(gigabytes: 1)
 
     @Test func readsReleaseNames() {
         let cases: [(String, Quality?, Bool, String?)] = [
@@ -32,7 +32,7 @@ struct MatchingTests {
 
     @Test func picksBestEpisodeReleases() throws {
         let page = try JSONDecoder().decode(EZTV.Page.self, from: Data(eztvJSON.utf8))
-        let releases = EZTV.releases(page.torrents ?? [], episodeCapBytes: Picker.bytes(gigabytes: 1.5))
+        let releases = EZTV.releases(page.torrents ?? [], episodeCapBytes: TorrentPicker.bytes(gigabytes: 1.5))
         let best = releases.episodes
         #expect(best.mapValues(\.name) == [
             // Best tier wins over more seeders.
@@ -46,8 +46,8 @@ struct MatchingTests {
         // Packs are kept per season for the caller, whose cap scales with the season's episode count.
         let packs = releases.seasons[1] ?? []
         #expect(packs.map(\.name) == ["Show.Name.S01.1080p.WEB.H264-PACK", "Show Name Season 1 720p WEB x264-PACK2"])
-        #expect(Picker.best(packs, capBytes: 4 * Picker.bytes(gigabytes: 1.5))?.name == "Show.Name.S01.1080p.WEB.H264-PACK")
-        #expect(Picker.best(packs, capBytes: 2 * Picker.bytes(gigabytes: 1.5))?.name == "Show Name Season 1 720p WEB x264-PACK2")
+        #expect(TorrentPicker.best(packs, capBytes: 4 * TorrentPicker.bytes(gigabytes: 1.5))?.name == "Show.Name.S01.1080p.WEB.H264-PACK")
+        #expect(TorrentPicker.best(packs, capBytes: 2 * TorrentPicker.bytes(gigabytes: 1.5))?.name == "Show Name Season 1 720p WEB x264-PACK2")
     }
 
     @Test func picksBestMovieRelease() throws {

@@ -67,6 +67,6 @@ enum YTS {
                 magnet: magnet
             )
         }
-        return Picker.best(candidates, capBytes: capBytes)
+        return TorrentPicker.best(candidates, capBytes: capBytes)
     }
 }

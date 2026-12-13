@@ -82,7 +82,7 @@ enum ReleaseName {
     ]
 }
 
-enum Picker {
+enum TorrentPicker {
     /// English, within the size cap, best quality tier, then most seeders.
     static func best(_ candidates: [Candidate], capBytes: Int64) -> Candidate? {
         candidates
