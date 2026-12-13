@@ -6,12 +6,14 @@ enum EZTV {
             let title: String?
             let filename: String?
             let magnetUrl: String?
+            let episodeUrl: String?
             let seeds: Int?
             let sizeBytes: LenientInt?
 
             enum CodingKeys: String, CodingKey {
                 case title, filename, seeds
                 case magnetUrl = "magnet_url"
+                case episodeUrl = "episode_url"
                 case sizeBytes = "size_bytes"
             }
         }
@@ -65,7 +67,8 @@ enum EZTV {
                 english: ReleaseName.isEnglish(name),
                 sizeBytes: torrent.sizeBytes?.value ?? 0,
                 seeders: torrent.seeds ?? 0,
-                magnet: magnet
+                magnet: magnet,
+                page: Source.page(torrent.episodeUrl)
             )
             if let episode = ReleaseName.episode(name) {
                 byEpisode[Show.episodeKey(season: episode.season, episode: episode.episode), default: []].append(candidate)

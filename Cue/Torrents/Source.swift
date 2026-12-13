@@ -26,7 +26,15 @@ enum Source {
         return url
     }
 
-    private static let session = URLSession(configuration: .ephemeral)
+    private static let session = makeSession()
+
+    // Checks run right after wake, often before the network is back, so wait for it rather than fail.
+    static func makeSession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.waitsForConnectivity = true
+        configuration.timeoutIntervalForResource = 60
+        return URLSession(configuration: configuration)
+    }
 
     static func get<T: Decodable>(_ site: String, base: URL?, path: String, query: [URLQueryItem]) async throws -> T {
         guard let base else { throw SourceFailure.noURL(site) }
@@ -46,6 +54,12 @@ enum Source {
         } catch {
             throw SourceFailure.badResponse(site)
         }
+    }
+
+    /// Info pages come from the site's JSON, so only https links are opened.
+    static func page(_ text: String?) -> URL? {
+        guard let text, let url = URL(string: text), url.scheme?.lowercased() == "https", url.host() != nil else { return nil }
+        return url
     }
 
     // IMDb IDs come from TMDB; reject anything else before it goes into a site URL.

@@ -5,11 +5,12 @@ enum YTS {
         struct Payload: Decodable { let movie: Movie? }
         struct Movie: Decodable {
             let titleLong: String?
+            let url: String?
             let language: String?
             let torrents: [Torrent]?
 
             enum CodingKeys: String, CodingKey {
-                case language, torrents
+                case language, torrents, url
                 case titleLong = "title_long"
             }
         }
@@ -64,7 +65,8 @@ enum YTS {
                 english: english,
                 sizeBytes: torrent.sizeBytes?.value ?? 0,
                 seeders: torrent.seeds ?? 0,
-                magnet: magnet
+                magnet: magnet,
+                page: Source.page(movie.url)
             )
         }
         return TorrentPicker.best(candidates, capBytes: capBytes)
