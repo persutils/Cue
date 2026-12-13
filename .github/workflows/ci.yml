@@ -66,32 +66,19 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
-        with:
-          languages: swift
-          build-mode: manual
-
-      # Most build time is SDK module precompiling under the CodeQL tracer; implicit modules and no index store cut it.
       # arm64 only: macOS 27 is Apple silicon only.
-      # No DerivedData cache: CodeQL must see every file compiled, so incremental builds would hide code from it.
       - name: Build
         env:
           CONFIG: ${{ github.event_name == 'push' && 'Release' || 'Debug' }}
         run: >
           xcodebuild -project Cue.xcodeproj -scheme Cue -configuration "$CONFIG"
           -destination "platform=macOS,arch=arm64" -derivedDataPath build
-          ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO
-          SWIFT_ENABLE_EXPLICIT_MODULES=NO CODE_SIGNING_ALLOWED=NO build
-
-      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
-        with:
-          category: swift
+          ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
 
       - name: Sign
         if: github.event_name == 'push'
@@ -125,6 +112,42 @@ jobs:
           path: Cue.zip
           retention-days: 90
           if-no-files-found: error
+
+  # CodeQL can't trace builds on macOS 27 or Xcode 27, so Swift is analysed with
+  # Xcode 26 and a lowered deployment target. Breaks if code needs macOS 27-only APIs.
+  codeql-swift:
+    name: codeql-swift
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: swift
+          build-mode: manual
+
+      # Most build time is SDK module precompiling under the CodeQL tracer; implicit modules and no index store cut it.
+      # No DerivedData cache: CodeQL must see every file compiled, so incremental builds would hide code from it.
+      # No arch pin: the tracer runs xcodebuild under Rosetta, so only an x86_64 destination exists.
+      - name: Build
+        run: >
+          xcodebuild -project Cue.xcodeproj -scheme Cue -configuration Debug
+          -destination "platform=macOS" -derivedDataPath build
+          ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO
+          SWIFT_ENABLE_EXPLICIT_MODULES=NO CODE_SIGNING_ALLOWED=NO
+          MACOSX_DEPLOYMENT_TARGET=26.0 build
+
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: swift
 
   codeql-actions:
     name: codeql-actions

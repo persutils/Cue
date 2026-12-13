@@ -18,6 +18,8 @@ Native macOS menubar app (Swift 6, SwiftUI), macOS 27 only. Bundle ID `io.github
 - Code comments only for non-obvious "why"; never narrate what the code does.
 - Tests only for matching/quality-picking and monitoring rules, using fixed JSON samples. No UI tests.
 - All work via draft PRs; the owner reviews and squash-merges.
+- One folder per feature under `Cue/` (e.g. `Storage/`, `TMDB/`, `Matching/`, `Notifications/`, `Settings/`),
+  one concern per file, each under ~300 lines; don't split into tiny files. `CueApp.swift` stays a thin entry point.
 
 ## Build (macOS with Xcode 27)
 ```sh
@@ -27,8 +29,8 @@ xcodebuild -project Cue.xcodeproj -scheme Cue -configuration Release \
 Source files go in `Cue/` (folder-synchronised; no project edits needed).
 
 ## CI
-`.github/workflows/ci.yml`: `changes` decides; `build` (Swift build + CodeQL)
-runs when `Cue/`, the project, entitlements or `ci.yml` change;
+`.github/workflows/ci.yml`: `changes` decides; `build` (Xcode 27) and `codeql-swift`
+(Xcode 26, since CodeQL can't trace on 27) run when `Cue/`, the project, entitlements or `ci.yml` change;
 `codeql-actions` runs when workflows change. Merges to `main` sign and upload
 the `Cue` artifact (90 days). Pin actions by full commit SHA with a version comment.
 
