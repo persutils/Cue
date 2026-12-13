@@ -29,8 +29,8 @@ xcodebuild -project Cue.xcodeproj -scheme Cue -configuration Release \
 Source files go in `Cue/` (folder-synchronised; no project edits needed).
 
 ## CI
-`.github/workflows/ci.yml`: `changes` decides; `build` (Swift build + CodeQL)
-runs when `Cue/`, the project, entitlements or `ci.yml` change;
+`.github/workflows/ci.yml`: `changes` decides; `build` (Xcode 27) and `codeql-swift`
+(Xcode 26, since CodeQL can't trace on 27) run when `Cue/`, the project, entitlements or `ci.yml` change;
 `codeql-actions` runs when workflows change. Merges to `main` sign and upload
 the `Cue` artifact (90 days). Pin actions by full commit SHA with a version comment.
 
