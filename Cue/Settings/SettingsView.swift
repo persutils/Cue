@@ -1,3 +1,4 @@
+import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -10,9 +11,18 @@ struct SettingsView: View {
     @State private var eztv = ""
     @State private var yts = ""
     @State private var urlError: String?
+    @State private var launchesAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var loginError: String?
 
     var body: some View {
         Form {
+            Section {
+                Toggle("Launch at login", isOn: Binding(get: { launchesAtLogin }, set: { setLaunchesAtLogin($0) }))
+            } footer: {
+                if let loginError {
+                    Text(loginError).foregroundStyle(.red)
+                }
+            }
             Section {
                 LabeledContent("Data folder") {
                     Text(store.folder?.path(percentEncoded: false) ?? "None")
@@ -40,6 +50,16 @@ struct SettingsView: View {
                 Stepper(value: preference(\.movieSizeCapGB), in: 0.5...50, step: 0.5) {
                     LabeledContent("Largest movie", value: "\(preferences.movieSizeCapGB.formatted()) GB")
                 }
+            }
+            Section {
+                Stepper(value: preference(\.episodeWarningDays), in: 1...30) {
+                    LabeledContent("Warn about episodes after", value: "\(preferences.episodeWarningDays) days")
+                }
+                Stepper(value: preference(\.movieWarningDays), in: 1...90) {
+                    LabeledContent("Warn about movies after", value: "\(preferences.movieWarningDays) days")
+                }
+            } footer: {
+                Text("Days after airing or digital release with no release found.")
             }
             Section {
                 SecureField("TMDB API key", text: $key, prompt: Text(keySaved ? "Saved in Keychain" : "Paste your key"))
@@ -81,6 +101,21 @@ struct SettingsView: View {
         } else if showingError {
             urlError = "Enter an https address, such as the site's API base URL."
         }
+    }
+
+    private func setLaunchesAtLogin(_ on: Bool) {
+        do {
+            if on {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            loginError = SMAppService.mainApp.status == .requiresApproval
+                ? "Allow Cue in System Settings > General > Login Items." : nil
+        } catch {
+            loginError = "Couldn't change this: \(error.localizedDescription)"
+        }
+        launchesAtLogin = SMAppService.mainApp.status == .enabled
     }
 
     private func saveKey() {

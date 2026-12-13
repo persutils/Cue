@@ -27,6 +27,7 @@ enum TMDB {
         struct Season: Decodable, Identifiable {
             let seasonNumber: Int
             let name: String
+            let episodeCount: Int?
             var id: Int { seasonNumber }
         }
         struct EpisodeRef: Decodable { let seasonNumber: Int }
@@ -43,6 +44,7 @@ enum TMDB {
 
     struct MovieDetails: Decodable {
         let imdbId: String?
+        let releaseDates: ReleaseDates?
         var imdbID: String? { TMDB.validIMDbID(imdbId) }
     }
 
@@ -71,8 +73,8 @@ enum TMDB {
         try await get("tv/\(id)", ["append_to_response": "external_ids"])
     }
 
-    static func movieDetails(_ id: Int) async throws -> MovieDetails {
-        try await get("movie/\(id)")
+    static func movieDetails(_ id: Int, withReleaseDates: Bool = false) async throws -> MovieDetails {
+        try await get("movie/\(id)", withReleaseDates ? ["append_to_response": "release_dates"] : [:])
     }
 
     // The ID ends up in torrent-site URLs later, so only accept the documented shape.
@@ -82,16 +84,16 @@ enum TMDB {
     }
 
     // Ephemeral: a v3 key travels in the URL, which a disk cache would keep.
-    private static let session = URLSession(configuration: .ephemeral)
+    private static let session = Source.makeSession()
 
-    private static let decoder = {
+    static let decoder = {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return decoder
     }()
 
     // TMDB has almost no en-AU text, so en-AU would fall back to original-language titles.
-    private static func get<T: Decodable>(_ path: String, _ query: [String: String] = [:]) async throws -> T {
+    static func get<T: Decodable>(_ path: String, _ query: [String: String] = [:]) async throws -> T {
         guard let key = Keychain.tmdbKey(), !key.isEmpty else { throw Failure.noKey }
         var items = [URLQueryItem(name: "language", value: "en-US")]
         items += query.map { URLQueryItem(name: $0.key, value: $0.value) }

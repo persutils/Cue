@@ -8,6 +8,7 @@ struct Candidate: Equatable {
     var sizeBytes: Int64
     var seeders: Int
     var magnet: URL
+    var page: URL? = nil
 }
 
 /// Best first; anything else (2160p, 720p H.265, SD, unknown codec) is never picked.
@@ -27,6 +28,16 @@ enum Quality: Int, Comparable, Codable {
 }
 
 enum Codec { case h264, h265 }
+
+extension Quality {
+    var label: String {
+        switch self {
+        case .hd1080H264: "1080p H.264"
+        case .hd1080H265: "1080p H.265"
+        case .hd720H264: "720p H.264"
+        }
+    }
+}
 
 /// Reads scene-style release names such as `Show.Name.S02E05.1080p.WEB.h264-GROUP`.
 /// The tag lists follow the conventions Sonarr and Radarr recognise.
