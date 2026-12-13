@@ -154,10 +154,11 @@ jobs:
         with:
           category: swift
 
+  # Runs on every PR: a PR without an `actions` analysis gets code scanning's "configuration not found" note.
   codeql-actions:
     name: codeql-actions
     needs: changes
-    if: needs.changes.outputs.workflows == 'true'
+    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

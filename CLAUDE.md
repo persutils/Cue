@@ -32,7 +32,7 @@ so no project edits are needed. Run tests with `test` instead of `build` (Debug)
 ## CI
 `.github/workflows/ci.yml`: `changes` decides; `build` (Xcode 27; runs the tests on PRs) and `codeql-swift`
 (Xcode 26, since CodeQL can't trace on 27) run when `Cue/`, `CueTests/`, the project, entitlements or `ci.yml` change;
-`codeql-actions` runs when workflows change. Builds on `main` (push, dispatch, schedule) sign and upload
+`codeql-actions` runs on every PR and when workflows change. Builds on `main` (push, dispatch, schedule) sign and upload
 the `Cue` artifact (90 days). `auto-merge.yml` squash-merges a ready-for-review PR once required
 checks pass, then dispatches the `main` build (GITHUB_TOKEN merges don't fire `push`). Pin actions by full commit SHA with a version comment.
 
