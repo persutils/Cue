@@ -78,10 +78,15 @@ jobs:
           languages: swift
           build-mode: manual
 
+      # PRs: fast Debug build. Merges: Release, then signed below. arm64 only (macOS 27 is Apple silicon only).
+      # No DerivedData cache: CodeQL must see every file compiled, so incremental builds would hide code from it.
       - name: Build
+        env:
+          CONFIG: ${{ github.event_name == 'push' && 'Release' || 'Debug' }}
         run: >
-          xcodebuild -project Cue.xcodeproj -scheme Cue -configuration Release
-          -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project Cue.xcodeproj -scheme Cue -configuration "$CONFIG"
+          -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES
+          CODE_SIGNING_ALLOWED=NO build
 
       - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
