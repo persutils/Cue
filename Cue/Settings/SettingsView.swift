@@ -7,6 +7,9 @@ struct SettingsView: View {
     @State private var key = ""
     @State private var keySaved = Keychain.tmdbKey() != nil
     @State private var keyError: String?
+    @State private var eztv = ""
+    @State private var yts = ""
+    @State private var urlError: String?
 
     var body: some View {
         Form {
@@ -17,6 +20,26 @@ struct SettingsView: View {
                         .textSelection(.enabled)
                 }
                 Button("Choose Data Folder…") { choosingFolder = true }
+            }
+            Section {
+                TextField("EZTV API URL", text: $eztv, prompt: Text("https://…"))
+                    .onChange(of: eztv) { saveURL(eztv, \.eztvURL, showingError: false) }
+                    .onSubmit { saveURL(eztv, \.eztvURL, showingError: true) }
+                TextField("YTS API URL", text: $yts, prompt: Text("https://…"))
+                    .onChange(of: yts) { saveURL(yts, \.ytsURL, showingError: false) }
+                    .onSubmit { saveURL(yts, \.ytsURL, showingError: true) }
+            } footer: {
+                if let urlError {
+                    Text(urlError).foregroundStyle(.red)
+                }
+            }
+            Section {
+                Stepper(value: preference(\.episodeSizeCapGB), in: 0.5...20, step: 0.5) {
+                    LabeledContent("Largest episode", value: "\(preferences.episodeSizeCapGB.formatted()) GB")
+                }
+                Stepper(value: preference(\.movieSizeCapGB), in: 0.5...50, step: 0.5) {
+                    LabeledContent("Largest movie", value: "\(preferences.movieSizeCapGB.formatted()) GB")
+                }
             }
             Section {
                 SecureField("TMDB API key", text: $key, prompt: Text(keySaved ? "Saved in Keychain" : "Paste your key"))
@@ -31,8 +54,32 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 450)
+        .onAppear {
+            eztv = preferences.eztvURL?.absoluteString ?? ""
+            yts = preferences.ytsURL?.absoluteString ?? ""
+        }
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { store.chooseFolder(url) }
+        }
+    }
+
+    private var preferences: Preferences { store.library.preferences }
+
+    private func preference<Value>(_ keyPath: WritableKeyPath<Preferences, Value>) -> Binding<Value> {
+        Binding(get: { preferences[keyPath: keyPath] }, set: { value in store.update { $0.preferences[keyPath: keyPath] = value } })
+    }
+
+    // Saves as the user types so closing Settings keeps the URL; the error only shows on Return to avoid flagging half-typed text.
+    private func saveURL(_ text: String, _ keyPath: WritableKeyPath<Preferences, URL?>, showingError: Bool) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            store.update { $0.preferences[keyPath: keyPath] = nil }
+            urlError = nil
+        } else if let url = Source.validBase(trimmed) {
+            store.update { $0.preferences[keyPath: keyPath] = url }
+            urlError = nil
+        } else if showingError {
+            urlError = "Enter an https address, such as the site's API base URL."
         }
     }
 
