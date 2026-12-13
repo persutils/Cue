@@ -10,16 +10,24 @@ struct CueApp: App {
                 ProblemButton(problem: problem)
                 Divider()
             }
+            OpenWindowButton()
+            Divider()
             Button("Quit Cue") {
                 NSApplication.shared.terminate(nil)
             }
             .keyboardShortcut("q")
         }
+        Window("Cue", id: "main") {
+            MainWindow(store: store)
+        }
+        .defaultLaunchBehavior(.suppressed)
         Settings {
             SettingsView(store: store)
         }
     }
 }
+
+// A menubar-only app isn't frontmost, so its windows would open behind other apps without activating first.
 
 private struct ProblemButton: View {
     let problem: String
@@ -27,9 +35,19 @@ private struct ProblemButton: View {
 
     var body: some View {
         Button(problem) {
-            // A menubar-only app isn't frontmost, so the Settings window would open behind other apps.
             NSApp.activate()
             openSettings()
+        }
+    }
+}
+
+private struct OpenWindowButton: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Open Window") {
+            NSApp.activate()
+            openWindow(id: "main")
         }
     }
 }
