@@ -1,12 +1,14 @@
 name: PR text
 
-# Fails if the PR title, body or any commit message carries assistant
-# boilerplate, since the squash commit on main is built from them.
-# Separate from ci.yml so editing the PR text never re-runs the build.
+# Strips assistant boilerplate from the PR body, then fails if any remains in
+# the title, body or commit messages (the squash commit on main is built from
+# them). Edits made with GITHUB_TOKEN do not trigger new runs, so this job
+# checks the cleaned text itself. Separate from ci.yml so editing PR text never
+# re-runs the build.
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, edited, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -18,19 +20,38 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      TITLE: ${{ github.event.pull_request.title }}
+      PATTERN: 'co-authored-by:.*(claude|anthropic)|generated (with|by) \[?claude|claude\.ai/code|claude\.com/claude-code|noreply@anthropic\.com|claude-session:|claude-projects-attribution'
     steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          TITLE: ${{ github.event.pull_request.title }}
-          BODY: ${{ github.event.pull_request.body }}
+      - name: Strip boilerplate from the PR body
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""' > body.txt
+          python3 - <<'PY'
+          import os, re
+          pat = re.compile(os.environ["PATTERN"], re.I)
+          lines = open("body.txt").read().splitlines()
+          kept = [l for l in lines if not pat.search(l)]
+          # Drop separators and blank lines left dangling at the end.
+          while kept and kept[-1].strip() in ("", "---", "***", "___"):
+              kept.pop()
+          open("clean.txt", "w").write("\n".join(kept) + "\n")
+          PY
+          if ! cmp -s <(sed -e '$a\' body.txt) clean.txt; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$PR" -F body=@clean.txt --silent
+            echo "Removed boilerplate from the PR body."
+          fi
+
+      - name: Check title, body and commit messages
         run: |
           set -euo pipefail
           commits=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits?per_page=100" --paginate --jq '.[].commit.message')
-          pattern='co-authored-by:.*(claude|anthropic)|generated with \[?claude|claude\.ai/code|claude\.com/claude-code|noreply@anthropic\.com|claude-session:'
-          if printf '%s\n%s\n%s\n' "$TITLE" "$BODY" "$commits" | grep -inE "$pattern"; then
-            echo "::error::Remove the boilerplate lines shown above from the PR title, body or commit messages."
+          if printf '%s\n%s\n' "$TITLE" "$commits" | cat - clean.txt | grep -inE "$PATTERN"; then
+            echo "::error::Remove the boilerplate shown above from the PR title or commit messages."
             exit 1
           fi
           echo "No boilerplate found."
