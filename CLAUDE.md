@@ -1,6 +1,6 @@
 # Cue
 
-Native macOS menubar app (Swift 6, SwiftUI). Decisions and reasons: `docs/decisions.md`.
+Native macOS menubar app (Swift 6, SwiftUI), macOS 27 only. Bundle ID `io.github.persutils.cue`.
 
 ## Rules
 - Apple frameworks only. No third-party dependencies, packages or actions.
@@ -24,3 +24,13 @@ Source files go in `Cue/` (folder-synchronised; no project edits needed).
 runs when `Cue/`, the project, entitlements or `ci.yml` change;
 `codeql-actions` runs when workflows change. Merges to `main` sign and upload
 the `Cue` artifact (90 days). Pin actions by full commit SHA with a version comment.
+
+## Gotchas
+- Signing uses a self-signed cert ("Cue Code Signing", secrets `CUE_SIGNING_P12`,
+  `CUE_SIGNING_P12_PASSWORD`). It is untrusted, so CI signs by SHA-1 with
+  `--timestamp=none`. Keep the same cert so Keychain trusts updates.
+- App Sandbox is on (network client, user-selected files). Add entitlements only when needed.
+- Docs-only merges skip `build`, so no artifact. The update check must find the
+  latest `main` run that has a `Cue` artifact, not just the latest successful run.
+- CodeQL default setup must stay off; it rejects the workflow's results.
+- Zip the app with `ditto`; artifacts otherwise lose permissions and symlinks.
