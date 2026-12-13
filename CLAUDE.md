@@ -31,8 +31,9 @@ Source files go in `Cue/` (folder-synchronised; no project edits needed).
 ## CI
 `.github/workflows/ci.yml`: `changes` decides; `build` (Xcode 27) and `codeql-swift`
 (Xcode 26, since CodeQL can't trace on 27) run when `Cue/`, the project, entitlements or `ci.yml` change;
-`codeql-actions` runs when workflows change. Merges to `main` sign and upload
-the `Cue` artifact (90 days). Pin actions by full commit SHA with a version comment.
+`codeql-actions` runs when workflows change. Builds on `main` (push, dispatch, schedule) sign and upload
+the `Cue` artifact (90 days). `auto-merge.yml` squash-merges a ready-for-review PR once required
+checks pass, then dispatches the `main` build (GITHUB_TOKEN merges don't fire `push`). Pin actions by full commit SHA with a version comment.
 
 ## Gotchas
 - Signing uses a self-signed cert ("Cue Code Signing", secrets `CUE_SIGNING_P12`,

@@ -1,0 +1,37 @@
+name: Auto-merge
+
+# Squash-merges a PR once it is ready for review and the ruleset's required checks pass.
+# The ruleset is the gate: a draft or unfinished PR is refused and retried on the next
+# check completion. Fork PRs get a read-only token or no PR in workflow_run, so never merge.
+# Merges made with GITHUB_TOKEN don't fire `push`, so the main build is dispatched here.
+
+on:
+  pull_request:
+    types: [ready_for_review]
+  workflow_run:
+    workflows: [CI, PR text]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  merge:
+    name: merge
+    if: github.event_name == 'pull_request' || github.event.workflow_run.pull_requests[0] != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number }}
+    steps:
+      - run: |
+          if gh pr merge "$PR" --squash; then
+            gh workflow run ci.yml --ref main
+          else
+            echo "Not mergeable yet; the next check completion retries."
+          fi
