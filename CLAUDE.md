@@ -18,6 +18,8 @@ Native macOS menubar app (Swift 6, SwiftUI), macOS 27 only. Bundle ID `io.github
 - Code comments only for non-obvious "why"; never narrate what the code does.
 - Tests only for matching/quality-picking and monitoring rules, using fixed JSON samples. No UI tests.
 - All work via draft PRs; the owner reviews and squash-merges.
+- One folder per feature under `Cue/` (e.g. `Storage/`, `TMDB/`, `Matching/`, `Notifications/`, `Settings/`),
+  one concern per file, each under ~300 lines; don't split into tiny files. `CueApp.swift` stays a thin entry point.
 
 ## Build (macOS with Xcode 27)
 ```sh
