@@ -9,6 +9,8 @@ struct Library: Codable {
     var notified: Set<String> = []
     /// Finding IDs downloaded at 720p; each gets one notice when 1080p appears.
     var upgrades: Set<String> = []
+    /// Shows checked at least once; a show's first check lists its backlog without notifying.
+    var checkedShows: Set<Int> = []
 }
 
 // Synthesized decoding requires every key, which would make Cue.json files from older versions unreadable.
@@ -21,6 +23,7 @@ extension Library {
         movies = try container.decodeIfPresent([Movie].self, forKey: .movies) ?? []
         notified = try container.decodeIfPresent(Set<String>.self, forKey: .notified) ?? []
         upgrades = try container.decodeIfPresent(Set<String>.self, forKey: .upgrades) ?? []
+        checkedShows = try container.decodeIfPresent(Set<Int>.self, forKey: .checkedShows) ?? []
     }
 }
 

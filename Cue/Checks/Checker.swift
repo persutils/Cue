@@ -16,6 +16,7 @@ final class Checker {
         var findings: [Finding] = []
         var upcoming: [Upcoming] = []
         var upgrades: [Finding] = []
+        var checkedShows: Set<Int> = []
         var warnings: [String] = []
 
         mutating func warn(_ text: String) {
@@ -119,7 +120,10 @@ final class Checker {
         let now = Date.now
         let (aired, next) = Evaluation.schedule(show, episodes: episodes, now: now)
         if let next { report.upcoming.append(next) }
-        guard !aired.isEmpty || !upgrades.isEmpty else { return }
+        guard !aired.isEmpty || !upgrades.isEmpty else {
+            report.checkedShows.insert(show.tmdbID)
+            return
+        }
         guard let imdbID = imdbID(show.imdbID, details.imdbID, show: show.tmdbID) else {
             report.warn("TMDB has no IMDb ID for \(show.title), so Cue can't search for it.")
             return
@@ -131,6 +135,7 @@ final class Checker {
                                       capBytes: cap, warningDays: preferences.episodeWarningDays, now: now)
         report.findings += result.findings
         report.upcoming += result.waiting
+        report.checkedShows.insert(show.tmdbID)
         if !result.overdue.isEmpty {
             report.warn("Nothing found for \(show.title) \(result.overdue.joined(separator: ", ")) \(preferences.episodeWarningDays) days after airing.")
         }
@@ -180,7 +185,9 @@ final class Checker {
     private func finish(_ report: Report) {
         let current = store.library
         let fresh = report.findings.filter { !current.notified.contains($0.id) }
-        fresh.forEach { notifier.post($0) }
+        // A new show's backlog could be dozens of episodes, so only releases after its first check notify.
+        fresh.filter { !Self.isBacklog($0.id, firstChecks: report.checkedShows.subtracting(current.checkedShows)) }
+            .forEach { notifier.post($0) }
         report.upgrades.forEach { notifier.post($0, upgrade: true) }
         let shows = Set(current.shows.map { "tv:\($0.tmdbID)" })
         let movies = Set(current.movies.map { "movie:\($0.tmdbID)" })
@@ -190,10 +197,16 @@ final class Checker {
         store.update { library in
             library.notified = library.notified.union(fresh.map(\.id)).filter(exists)
             library.upgrades = library.upgrades.subtracting(upgraded).filter(exists)
+            library.checkedShows = library.checkedShows.union(report.checkedShows).filter { id in current.shows.contains { $0.tmdbID == id } }
         }
         findings = report.findings
         upcoming = report.upcoming.sorted { ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture) }
         warnings = report.warnings
+    }
+
+    private static func isBacklog(_ id: String, firstChecks: Set<Int>) -> Bool {
+        let parts = id.split(separator: ":")
+        return parts.count > 1 && parts[0] == "tv" && Int(parts[1]).map(firstChecks.contains) == true
     }
 
     private static func reason(_ error: Error) -> String {
