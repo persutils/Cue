@@ -136,11 +136,12 @@ jobs:
 
       # Most build time is SDK module precompiling under the CodeQL tracer; implicit modules and no index store cut it.
       # No DerivedData cache: CodeQL must see every file compiled, so incremental builds would hide code from it.
+      # No arch pin: the tracer runs xcodebuild under Rosetta, so only an x86_64 destination exists.
       - name: Build
         run: >
           xcodebuild -project Cue.xcodeproj -scheme Cue -configuration Debug
-          -destination "platform=macOS,arch=arm64" -derivedDataPath build
-          ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO
+          -destination "platform=macOS" -derivedDataPath build
+          ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO
           SWIFT_ENABLE_EXPLICIT_MODULES=NO CODE_SIGNING_ALLOWED=NO
           MACOSX_DEPLOYMENT_TARGET=26.0 build
 
