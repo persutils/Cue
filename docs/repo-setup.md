@@ -57,8 +57,12 @@ gh api -X PUT $R/actions/permissions/workflow \
   -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false
 ```
 
-Code scanning uses the workflow ("advanced setup"), so leave CodeQL
-"default setup" off in Settings > Code security.
+Code scanning uses the workflow ("advanced setup"). CodeQL "default setup"
+must be off, or every CodeQL upload from CI fails:
+
+```sh
+gh api -X PATCH $R/code-scanning/default-setup -f state=not-configured
+```
 
 ## 3. Ruleset for `main`
 
