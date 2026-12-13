@@ -7,10 +7,12 @@ struct CueApp: App {
     var body: some Scene {
         MenuBarExtra("Cue", systemImage: store.problem == nil ? "play.tv" : "exclamationmark.triangle") {
             if let problem = store.problem {
-                ProblemButton(problem: problem)
+                SettingsButton(title: problem)
                 Divider()
             }
             OpenWindowButton()
+            SettingsButton(title: "Settings…")
+                .keyboardShortcut(",")
             Divider()
             Button("Quit Cue") {
                 NSApplication.shared.terminate(nil)
@@ -29,12 +31,12 @@ struct CueApp: App {
 
 // A menubar-only app isn't frontmost, so its windows would open behind other apps without activating first.
 
-private struct ProblemButton: View {
-    let problem: String
+private struct SettingsButton: View {
+    let title: String
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        Button(problem) {
+        Button(title) {
             NSApp.activate()
             openSettings()
         }
