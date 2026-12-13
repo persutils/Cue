@@ -9,6 +9,9 @@ Native macOS menubar app (Swift 6, SwiftUI), macOS 27 only. Bundle ID `io.github
 - Site base URLs and keys are user settings; never hard-code them.
 - No timers or polling. Checks run on launch, login, wake and Check Now only.
 - Add no feature that is not in the spec. Pick the lowest-code option.
+- Order of preference: is it needed at all → existing code → Apple frameworks → shortest working code.
+- Never cut: input validation at trust boundaries, error handling that prevents data loss, security, accessibility.
+- End every PR description with a short note of what was skipped or left unchecked, and any risks.
 - Tests only for matching/quality-picking and monitoring rules, using fixed JSON samples. No UI tests.
 - All work via draft PRs; the owner reviews and squash-merges.
 
