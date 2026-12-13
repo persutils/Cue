@@ -1,0 +1,148 @@
+name: CI
+
+# Jobs skipped by their `if` report success, so they can be required checks
+# without blocking docs-only pull requests.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1" # weekly CodeQL refresh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      app: ${{ steps.diff.outputs.app }}
+      workflows: ${{ steps.diff.outputs.workflows }}
+    steps:
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          case "$EVENT" in
+            pull_request)
+              files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --paginate --jq '.[].filename') ;;
+            push)
+              if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+                files="Cue/ .github/workflows/"
+              else
+                files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$AFTER" --jq '.files[].filename')
+              fi ;;
+            *)
+              files="Cue/ .github/workflows/" ;;
+          esac
+          app=false; workflows=false
+          if printf '%s\n' $files | grep -qE '^(Cue/|Cue\.xcodeproj/|Cue\.entitlements$|\.github/workflows/ci\.yml$)'; then app=true; fi
+          if printf '%s\n' $files | grep -qE '^\.github/workflows/'; then workflows=true; fi
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "workflows=$workflows" >> "$GITHUB_OUTPUT"
+          echo "app=$app workflows=$workflows"
+
+  build:
+    name: build
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: swift
+          build-mode: manual
+
+      # Most build time is SDK module precompiling under the CodeQL tracer; implicit modules and no index store cut it.
+      # arm64 only: macOS 27 is Apple silicon only.
+      # No DerivedData cache: CodeQL must see every file compiled, so incremental builds would hide code from it.
+      - name: Build
+        env:
+          CONFIG: ${{ github.event_name == 'push' && 'Release' || 'Debug' }}
+        run: >
+          xcodebuild -project Cue.xcodeproj -scheme Cue -configuration "$CONFIG"
+          -destination "platform=macOS,arch=arm64" -derivedDataPath build
+          ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO
+          SWIFT_ENABLE_EXPLICIT_MODULES=NO CODE_SIGNING_ALLOWED=NO build
+
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: swift
+
+      - name: Sign
+        if: github.event_name == 'push'
+        env:
+          P12: ${{ secrets.CUE_SIGNING_P12 }}
+          P12_PASSWORD: ${{ secrets.CUE_SIGNING_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          app=build/Build/Products/Release/Cue.app
+          kc="$RUNNER_TEMP/signing.keychain-db"
+          kcpw=$(uuidgen)
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/cue.p12"
+          security create-keychain -p "$kcpw" "$kc"
+          security set-keychain-settings -lut 900 "$kc"
+          security unlock-keychain -p "$kcpw" "$kc"
+          security import "$RUNNER_TEMP/cue.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cue.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kcpw" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          id=$(security find-identity -p codesigning "$kc" | awk '/"Cue Code Signing"/ {print $2; exit}')
+          test -n "$id"
+          codesign --force --options runtime --timestamp=none \
+            --entitlements Cue.entitlements --keychain "$kc" --sign "$id" "$app"
+          codesign --verify --strict --verbose=2 "$app"
+          ditto -c -k --keepParent "$app" Cue.zip
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push'
+        with:
+          name: Cue
+          path: Cue.zip
+          retention-days: 90
+          if-no-files-found: error
+
+  codeql-actions:
+    name: codeql-actions
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: actions
+          build-mode: none
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: actions

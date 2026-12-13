@@ -1,0 +1,42 @@
+# Cue
+
+Native macOS menubar app (Swift 6, SwiftUI), macOS 27 only. Bundle ID `io.github.persutils.cue`.
+
+## Rules
+- Apple frameworks only. No third-party dependencies, packages or actions.
+- No personal data anywhere: code, comments, commits, PR text, config, sample data.
+- No attribution trailers or footers in commits or PRs.
+- Site base URLs and keys are user settings; never hard-code them.
+- No timers or polling. Checks run on launch, login, wake and Check Now only.
+- Add no feature that is not in the spec. Pick the lowest-code option.
+- Order of preference: is it needed at all → existing code → Apple frameworks → shortest working code.
+- Never cut: input validation at trust boundaries, error handling that prevents data loss, security, accessibility.
+- End every PR description with a short note of what was skipped or left unchecked, and any risks.
+- Branch commit messages: one short line (squash-merge discards them). The PR title and
+  description become the commit on `main`: keep them short — what, why, then the skipped/risks note.
+- Code comments only for non-obvious "why"; never narrate what the code does.
+- Tests only for matching/quality-picking and monitoring rules, using fixed JSON samples. No UI tests.
+- All work via draft PRs; the owner reviews and squash-merges.
+
+## Build (macOS with Xcode 27)
+```sh
+xcodebuild -project Cue.xcodeproj -scheme Cue -configuration Release \
+  -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+```
+Source files go in `Cue/` (folder-synchronised; no project edits needed).
+
+## CI
+`.github/workflows/ci.yml`: `changes` decides; `build` (Swift build + CodeQL)
+runs when `Cue/`, the project, entitlements or `ci.yml` change;
+`codeql-actions` runs when workflows change. Merges to `main` sign and upload
+the `Cue` artifact (90 days). Pin actions by full commit SHA with a version comment.
+
+## Gotchas
+- Signing uses a self-signed cert ("Cue Code Signing", secrets `CUE_SIGNING_P12`,
+  `CUE_SIGNING_P12_PASSWORD`). It is untrusted, so CI signs by SHA-1 with
+  `--timestamp=none`. Keep the same cert so Keychain trusts updates.
+- App Sandbox is on (network client, user-selected files). Add entitlements only when needed.
+- Docs-only merges skip `build`, so no artifact. The update check must find the
+  latest `main` run that has a `Cue` artifact, not just the latest successful run.
+- CodeQL default setup must stay off; it rejects the workflow's results.
+- Zip the app with `ditto`; artifacts otherwise lose permissions and symlinks.

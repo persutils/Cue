@@ -1,0 +1,12 @@
+.DS_Store
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.swiftpm/
+
+*.p12
+*.cer
+*.crt
+*.key
+*.pem
