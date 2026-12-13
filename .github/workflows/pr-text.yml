@@ -1,0 +1,36 @@
+name: PR text
+
+# Fails if the PR title, body or any commit message carries assistant
+# boilerplate, since the squash commit on main is built from them.
+# Separate from ci.yml so editing the PR text never re-runs the build.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  boilerplate:
+    name: boilerplate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          commits=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits?per_page=100" --paginate --jq '.[].commit.message')
+          pattern='co-authored-by:.*(claude|anthropic)|generated with \[?claude|claude\.ai/code|claude\.com/claude-code|noreply@anthropic\.com|claude-session:'
+          if printf '%s\n%s\n%s\n' "$TITLE" "$BODY" "$commits" | grep -inE "$pattern"; then
+            echo "::error::Remove the boilerplate lines shown above from the PR title, body or commit messages."
+            exit 1
+          fi
+          echo "No boilerplate found."
