@@ -66,6 +66,9 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    env:
+      # Auto-merge dispatches this build, since its merges don't fire `push`.
+      MAIN: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,14 +77,14 @@ jobs:
       # arm64 only: macOS 27 is Apple silicon only.
       - name: Build
         env:
-          CONFIG: ${{ github.event_name == 'push' && 'Release' || 'Debug' }}
+          CONFIG: ${{ env.MAIN == 'true' && 'Release' || 'Debug' }}
         run: >
           xcodebuild -project Cue.xcodeproj -scheme Cue -configuration "$CONFIG"
           -destination "platform=macOS,arch=arm64" -derivedDataPath build
           ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
 
       - name: Sign
-        if: github.event_name == 'push'
+        if: env.MAIN == 'true'
         env:
           P12: ${{ secrets.CUE_SIGNING_P12 }}
           P12_PASSWORD: ${{ secrets.CUE_SIGNING_P12_PASSWORD }}
@@ -106,7 +109,7 @@ jobs:
           ditto -c -k --keepParent "$app" Cue.zip
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'push'
+        if: env.MAIN == 'true'
         with:
           name: Cue
           path: Cue.zip
