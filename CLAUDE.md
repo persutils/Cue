@@ -26,11 +26,12 @@ Native macOS menubar app (Swift 6, SwiftUI), macOS 27 only. Bundle ID `io.github
 xcodebuild -project Cue.xcodeproj -scheme Cue -configuration Release \
   -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
 ```
-Source files go in `Cue/` (folder-synchronised; no project edits needed).
+Source files go in `Cue/`, tests (Swift Testing, hosted in the app) in `CueTests/`; both folder-synchronised,
+so no project edits are needed. Run tests with `test` instead of `build` (Debug).
 
 ## CI
-`.github/workflows/ci.yml`: `changes` decides; `build` (Xcode 27) and `codeql-swift`
-(Xcode 26, since CodeQL can't trace on 27) run when `Cue/`, the project, entitlements or `ci.yml` change;
+`.github/workflows/ci.yml`: `changes` decides; `build` (Xcode 27; runs the tests on PRs) and `codeql-swift`
+(Xcode 26, since CodeQL can't trace on 27) run when `Cue/`, `CueTests/`, the project, entitlements or `ci.yml` change;
 `codeql-actions` runs when workflows change. Builds on `main` (push, dispatch, schedule) sign and upload
 the `Cue` artifact (90 days). `auto-merge.yml` squash-merges a ready-for-review PR once required
 checks pass, then dispatches the `main` build (GITHUB_TOKEN merges don't fire `push`). Pin actions by full commit SHA with a version comment.

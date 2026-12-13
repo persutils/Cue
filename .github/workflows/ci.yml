@@ -52,7 +52,7 @@ jobs:
               files="Cue/ .github/workflows/" ;;
           esac
           app=false; workflows=false
-          if printf '%s\n' $files | grep -qE '^(Cue/|Cue\.xcodeproj/|Cue\.entitlements$|\.github/workflows/ci\.yml$)'; then app=true; fi
+          if printf '%s\n' $files | grep -qE '^(Cue/|CueTests/|Cue\.xcodeproj/|Cue\.entitlements$|\.github/workflows/ci\.yml$)'; then app=true; fi
           if printf '%s\n' $files | grep -qE '^\.github/workflows/'; then workflows=true; fi
           echo "app=$app" >> "$GITHUB_OUTPUT"
           echo "workflows=$workflows" >> "$GITHUB_OUTPUT"
@@ -75,13 +75,15 @@ jobs:
           persist-credentials: false
 
       # arm64 only: macOS 27 is Apple silicon only.
+      # Pull requests build Debug and run the tests; main builds Release for the artifact.
       - name: Build
         env:
           CONFIG: ${{ env.MAIN == 'true' && 'Release' || 'Debug' }}
+          ACTION: ${{ env.MAIN == 'true' && 'build' || 'test' }}
         run: >
           xcodebuild -project Cue.xcodeproj -scheme Cue -configuration "$CONFIG"
           -destination "platform=macOS,arch=arm64" -derivedDataPath build
-          ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
+          ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO "$ACTION"
 
       - name: Sign
         if: env.MAIN == 'true'
