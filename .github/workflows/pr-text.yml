@@ -1,10 +1,7 @@
 name: PR text
 
-# Strips assistant boilerplate from the PR body, then fails if any remains in
-# the title, body or commit messages (the squash commit on main is built from
-# them). Edits made with GITHUB_TOKEN do not trigger new runs, so this job
-# checks the cleaned text itself. Separate from ci.yml so editing PR text never
-# re-runs the build.
+# GITHUB_TOKEN edits don't trigger new runs, so this job checks the cleaned text itself.
+# Separate from ci.yml so editing PR text never re-runs the build.
 
 on:
   pull_request:
@@ -36,7 +33,6 @@ jobs:
           pat = re.compile(os.environ["PATTERN"], re.I)
           lines = open("body.txt").read().splitlines()
           kept = [l for l in lines if not pat.search(l)]
-          # Drop separators and blank lines left dangling at the end.
           while kept and kept[-1].strip() in ("", "---", "***", "___"):
               kept.pop()
           open("clean.txt", "w").write("\n".join(kept) + "\n")

@@ -1,8 +1,7 @@
 name: CI
 
-# One workflow so a single "changes" job decides what needs to run.
 # Jobs skipped by their `if` report success, so they can be required checks
-# without blocking pull requests that only touch docs.
+# without blocking docs-only pull requests.
 
 on:
   pull_request:
@@ -79,7 +78,7 @@ jobs:
           build-mode: manual
 
       # Most build time is SDK module precompiling under the CodeQL tracer; implicit modules and no index store cut it.
-      # PRs: fast Debug build. Merges: Release, then signed below. arm64 only (macOS 27 is Apple silicon only).
+      # arm64 only: macOS 27 is Apple silicon only.
       # No DerivedData cache: CodeQL must see every file compiled, so incremental builds would hide code from it.
       - name: Build
         env:
@@ -94,7 +93,6 @@ jobs:
         with:
           category: swift
 
-      # Merges to main only: sign with the stable self-signed certificate and keep for 90 days.
       - name: Sign
         if: github.event_name == 'push'
         env:
