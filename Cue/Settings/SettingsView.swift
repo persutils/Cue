@@ -18,6 +18,7 @@ struct SettingsView: View {
         Form {
             Section {
                 Toggle("Launch at login", isOn: Binding(get: { launchesAtLogin }, set: { setLaunchesAtLogin($0) }))
+                Toggle("Check for updates automatically", isOn: preference(\.checksForUpdates))
             } footer: {
                 if let loginError {
                     Text(loginError).foregroundStyle(.red)
